@@ -1,0 +1,104 @@
+# ================== Using support sizes ==================
+# ================== 20 --> (4,4,4,4,4) ==================
+# ================== 3 --> (0,3,1,4,2) ==================
+# ================== 11 --> (2,3,4,0,1) ==================
+
+
+import random
+from itertools import product
+
+def hamming_weight(codeword, p):
+    """Hamming weight: number of NONZERO entries over Z_p."""
+    return sum(1 for x in codeword if x % p != 0)
+
+def to_base_p(i, k, p):
+    """Convert integer i to base-p vector of length k."""
+    m = [0] * k
+    for j in range(k):
+        m[j] = i % p
+        i //= p
+    return m
+
+def min_hamming_weight_Zp_enhanced(G, p, method='hybrid', num_samples=100000):
+    """
+    Enhanced version to check MORE codewords efficiently.
+    
+    Methods:
+    - 'brute': Exhaustive (all p^k codewords)
+    - 'random': Random sampling (fast for large codes)
+    - 'hybrid': Smart hybrid (exhaustive + random)
+    """
+    k, n = len(G), len(G[0])
+    total_codewords = p ** k
+    print(f"Code parameters: k={k}, n={n}, p={p}, total={total_codewords:,}")
+    
+    min_weight = n + 1
+    min_codeword = None
+    min_message = None
+    checked = 0
+    
+    if method == 'brute' and total_codewords <= 10**6:
+        print("Using BRUTE FORCE (full enumeration)")
+        for i in range(total_codewords):
+            m = to_base_p(i, k, p)
+            codeword = [sum(m[r] * G[r][j] for r in range(k)) % p for j in range(n)]
+            weight = hamming_weight(codeword, p)
+            if weight > 0 and weight < min_weight:
+                min_weight, min_codeword, min_message = weight, codeword[:], m[:]
+            checked += 1
+    elif method == 'random' or method == 'hybrid':
+        print(f"Using {'HYBRID' if method=='hybrid' else 'RANDOM'} SAMPLING ({num_samples:,} samples)")
+        
+        # Phase 1: Low-weight systematic messages (greedy)
+        low_weight_msgs = list(product(range(p), repeat=k))
+        random.shuffle(low_weight_msgs)
+        for msg in low_weight_msgs[:min(10000, len(low_weight_msgs))]:
+            codeword = [sum(msg[r] * G[r][j] for r in range(k)) % p for j in range(n)]
+            weight = hamming_weight(codeword, p)
+            if weight > 0 and weight < min_weight:
+                min_weight, min_codeword, min_message = weight, codeword[:], list(msg)
+            checked += 1
+        
+        # Phase 2: Pure random sampling
+        for _ in range(num_samples - checked):
+            msg = [random.randint(0, p-1) for _ in range(k)]
+            codeword = [sum(msg[r] * G[r][j] for r in range(k)) % p for j in range(n)]
+            weight = hamming_weight(codeword, p)
+            if weight > 0 and weight < min_weight:
+                min_weight, min_codeword, min_message = weight, codeword[:], msg[:]
+            checked += 1
+    
+    print(f"Checked {checked:,} codewords")
+    return min_weight, min_codeword, min_message
+
+# ENTER YOUR G HERE and SPECIFY p
+p = 5  # Your field size
+G = [
+    # Your matrix here - example shown
+[4, 4, 4, 4, 4, 0, 3, 1, 4, 2, 2, 3, 4, 0, 1, 0, 3, 1, 4, 2, 0, 3, 1, 4, 2, 0, 3, 1, 4, 2, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 0, 3, 1, 4, 2, 2, 3, 4, 0, 1],
+[2, 3, 4, 0, 1, 4, 4, 4, 4, 4, 0, 3, 1, 4, 2, 2, 3, 4, 0, 1, 0, 3, 1, 4, 2, 0, 3, 1, 4, 2, 0, 3, 1, 4, 2, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 0, 3, 1, 4, 2],
+[0, 3, 1, 4, 2, 2, 3, 4, 0, 1, 4, 4, 4, 4, 4, 0, 3, 1, 4, 2, 2, 3, 4, 0, 1, 0, 3, 1, 4, 2, 0, 3, 1, 4, 2, 0, 3, 1, 4, 2, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1],
+[2, 3, 4, 0, 1, 0, 3, 1, 4, 2, 2, 3, 4, 0, 1, 4, 4, 4, 4, 4, 0, 3, 1, 4, 2, 2, 3, 4, 0, 1, 0, 3, 1, 4, 2, 0, 3, 1, 4, 2, 0, 3, 1, 4, 2, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1],
+[2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 0, 3, 1, 4, 2, 2, 3, 4, 0, 1, 4, 4, 4, 4, 4, 0, 3, 1, 4, 2, 2, 3, 4, 0, 1, 0, 3, 1, 4, 2, 0, 3, 1, 4, 2, 0, 3, 1, 4, 2, 2, 3, 4, 0, 1],
+[2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 0, 3, 1, 4, 2, 2, 3, 4, 0, 1, 4, 4, 4, 4, 4, 0, 3, 1, 4, 2, 2, 3, 4, 0, 1, 0, 3, 1, 4, 2, 0, 3, 1, 4, 2, 0, 3, 1, 4, 2],
+[0, 3, 1, 4, 2, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 0, 3, 1, 4, 2, 2, 3, 4, 0, 1, 4, 4, 4, 4, 4, 0, 3, 1, 4, 2, 2, 3, 4, 0, 1, 0, 3, 1, 4, 2, 0, 3, 1, 4, 2],
+[0, 3, 1, 4, 2, 0, 3, 1, 4, 2, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 0, 3, 1, 4, 2, 2, 3, 4, 0, 1, 4, 4, 4, 4, 4, 0, 3, 1, 4, 2, 2, 3, 4, 0, 1, 0, 3, 1, 4, 2],
+[0, 3, 1, 4, 2, 0, 3, 1, 4, 2, 0, 3, 1, 4, 2, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 0, 3, 1, 4, 2, 2, 3, 4, 0, 1, 4, 4, 4, 4, 4, 0, 3, 1, 4, 2, 2, 3, 4, 0, 1],
+[2, 3, 4, 0, 1, 0, 3, 1, 4, 2, 0, 3, 1, 4, 2, 0, 3, 1, 4, 2, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 0, 3, 1, 4, 2, 2, 3, 4, 0, 1, 4, 4, 4, 4, 4, 0, 3, 1, 4, 2],
+[0, 3, 1, 4, 2, 2, 3, 4, 0, 1, 0, 3, 1, 4, 2, 0, 3, 1, 4, 2, 0, 3, 1, 4, 2, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1, 0, 3, 1, 4, 2, 2, 3, 4, 0, 1, 4, 4, 4, 4, 4]
+]
+
+# Choose method and samples
+method = 'hybrid'  # 'brute', 'random', or 'hybrid'
+num_samples = 50000000  # Increase for more thorough search
+
+# Run enhanced computation
+min_wt, min_cw, min_msg = min_hamming_weight_Zp_enhanced(G, p, method, num_samples)
+
+# PRINT RESULTS
+print(f"\n{'='*60}")
+print(f"ESTIMATED MINIMUM HAMMING WEIGHT: {min_wt}")
+print(f"Codeword:                           {min_cw}")
+print(f"Message vector m:                   {min_msg}")
+print(f"{'='*60}")
+
